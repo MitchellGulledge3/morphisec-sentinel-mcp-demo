@@ -1,0 +1,9 @@
+// Morphisec Host Investigation — Builds a Morphisec timeline for one host, including process chains, users, MITRE mapping, signatures, URLs, and review status.
+let targetHost = '{{Hostname}}';
+MorphisecAlertsDemo_CL
+| where TimeGenerated > ago({{LookbackHours}}h)
+| where hostname =~ targetHost
+| extend Mitre=tostring(mitreClassification), ProcessPath=tostring(path), Url=tostring(url)
+| project TimeGenerated, id, hostname, user, action, attackSeverity, classification, subClassification, detectionName, threatType, threatSubType, application, processCommandLine, parentProcessCommandLine, processSignature, parentProcessSignature, Mitre, ProcessPath, Url, reviewStatus, metadataProtectorVersion
+| order by TimeGenerated desc
+| take 100

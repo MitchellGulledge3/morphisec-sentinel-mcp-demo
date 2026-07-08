@@ -1,0 +1,4 @@
+// Morphisec Source Health — Summarizes Morphisec alert row counts, freshness, hosts, users, and severity distribution.
+MorphisecAlertsDemo_CL
+| where TimeGenerated > ago({{LookbackHours}}h)
+| summarize Rows=count(), LastSeen=max(TimeGenerated), Hosts=dcount(hostname), Users=dcount(user), Critical=countif(attackSeverity =~ 'Critical'), High=countif(attackSeverity =~ 'High'), Blocked=countif(action in~ ('blocked','prevented'))

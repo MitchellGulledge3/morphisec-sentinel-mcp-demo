@@ -1,0 +1,9 @@
+// Morphisec Alert Triage — Prioritizes high-impact Morphisec prevention alerts with process, MITRE, host, user, and review context.
+MorphisecAlertsDemo_CL
+| where TimeGenerated > ago({{LookbackHours}}h)
+| extend SeverityRank=case(attackSeverity =~ 'Critical', 4, attackSeverity =~ 'High', 3, attackSeverity =~ 'Medium', 2, attackSeverity =~ 'Low', 1, 0)
+| where SeverityRank >= 3 or action in~ ('blocked','prevented')
+| extend Mitre=tostring(mitreClassification), ProcessPath=tostring(path), Url=tostring(url)
+| order by SeverityRank desc, TimeGenerated desc
+| project TimeGenerated, id, hostname, user, action, attackSeverity, classification, subClassification, attackModule, threatType, threatSubType, detectionName, application, processCommandLine, parentProcessCommandLine, processSignature, parentProcessSignature, Mitre, ProcessPath, Url, reviewStatus
+| take 50

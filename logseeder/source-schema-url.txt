@@ -1,0 +1,6 @@
+https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Morphisec/Data%20Connectors/Morphisec_CCF/Morphisec_Table.json
+
+The demo table (MorphisecAlertsDemo_CL) mirrors the column names and types of the
+official Morphisec CCF connector table (MorphisecAlerts_CL) above, with a "Demo"
+suffix so seeding this repo never collides with a real Morphisec connector already
+flowing into the same workspace.

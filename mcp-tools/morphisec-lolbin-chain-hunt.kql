@@ -1,0 +1,8 @@
+// Morphisec Lolbin Chain Hunt — Finds suspicious living-off-the-land process chains such as Office-to-PowerShell, mshta, regsvr32, rundll32, and shadow copy deletion.
+MorphisecAlertsDemo_CL
+| where TimeGenerated > ago({{LookbackHours}}h)
+| where application in~ ('powershell.exe','cmd.exe','rundll32.exe','regsvr32.exe','mshta.exe','wscript.exe','cscript.exe','WINWORD.EXE','EXCEL.EXE') or processCommandLine has_any ('EncodedCommand','vssadmin','regsvr32','mshta','rundll32','scrobj','http://','https://') or parentProcessCommandLine has_any ('WINWORD','EXCEL','Office')
+| extend Chain=strcat(tostring(parentProcessCommandLine), ' -> ', tostring(processCommandLine)), Mitre=tostring(mitreClassification), Url=tostring(url)
+| summarize Alerts=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), Hosts=make_set(hostname, 10), Users=make_set(user, 10), Commands=make_set(processCommandLine, 10), Detections=make_set(detectionName, 10), Mitre=make_set(Mitre, 10), Urls=make_set(Url, 10) by application, attackSeverity, classification, subClassification, threatSubType
+| order by Alerts desc, LastSeen desc
+| take 25

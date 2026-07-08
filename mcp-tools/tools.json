@@ -1,0 +1,163 @@
+[
+  {
+    "name": "morphisec-source-health",
+    "title": "Morphisec Source Health",
+    "description": "Summarizes Morphisec alert row counts, freshness, hosts, users, and severity distribution.",
+    "collectionName": "Morphisec-Sentinel-MCP-Demo",
+    "properties": {
+      "mcpToolType": "Kqs",
+      "queryFormat": "MorphisecAlertsDemo_CL\n| where TimeGenerated > ago({{LookbackHours}}h)\n| summarize Rows=count(), LastSeen=max(TimeGenerated), Hosts=dcount(hostname), Users=dcount(user), Critical=countif(attackSeverity =~ 'Critical'), High=countif(attackSeverity =~ 'High'), Blocked=countif(action in~ ('blocked','prevented'))",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "LookbackHours": {
+            "type": "string",
+            "description": "Lookback window in hours. Default is 24."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Sentinel workspace customer ID (GUID)."
+          }
+        },
+        "required": [
+          "LookbackHours",
+          "workspaceId"
+        ]
+      },
+      "defaultArgumentValues": {
+        "LookbackHours": "24",
+        "workspaceId": "<workspace-customer-id>"
+      }
+    }
+  },
+  {
+    "name": "morphisec-alert-triage",
+    "title": "Morphisec Alert Triage",
+    "description": "Prioritizes high-impact Morphisec prevention alerts with process, MITRE, host, user, and review context.",
+    "collectionName": "Morphisec-Sentinel-MCP-Demo",
+    "properties": {
+      "mcpToolType": "Kqs",
+      "queryFormat": "MorphisecAlertsDemo_CL\n| where TimeGenerated > ago({{LookbackHours}}h)\n| extend SeverityRank=case(attackSeverity =~ 'Critical', 4, attackSeverity =~ 'High', 3, attackSeverity =~ 'Medium', 2, attackSeverity =~ 'Low', 1, 0)\n| where SeverityRank >= 3 or action in~ ('blocked','prevented')\n| extend Mitre=tostring(mitreClassification), ProcessPath=tostring(path), Url=tostring(url)\n| order by SeverityRank desc, TimeGenerated desc\n| project TimeGenerated, id, hostname, user, action, attackSeverity, classification, subClassification, attackModule, threatType, threatSubType, detectionName, application, processCommandLine, parentProcessCommandLine, processSignature, parentProcessSignature, Mitre, ProcessPath, Url, reviewStatus\n| take 50",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "LookbackHours": {
+            "type": "string",
+            "description": "Lookback window in hours. Default is 24."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Sentinel workspace customer ID (GUID)."
+          }
+        },
+        "required": [
+          "LookbackHours",
+          "workspaceId"
+        ]
+      },
+      "defaultArgumentValues": {
+        "LookbackHours": "24",
+        "workspaceId": "<workspace-customer-id>"
+      }
+    }
+  },
+  {
+    "name": "morphisec-lolbin-chain-hunt",
+    "title": "Morphisec Lolbin Chain Hunt",
+    "description": "Finds suspicious living-off-the-land process chains such as Office-to-PowerShell, mshta, regsvr32, rundll32, and shadow copy deletion.",
+    "collectionName": "Morphisec-Sentinel-MCP-Demo",
+    "properties": {
+      "mcpToolType": "Kqs",
+      "queryFormat": "MorphisecAlertsDemo_CL\n| where TimeGenerated > ago({{LookbackHours}}h)\n| where application in~ ('powershell.exe','cmd.exe','rundll32.exe','regsvr32.exe','mshta.exe','wscript.exe','cscript.exe','WINWORD.EXE','EXCEL.EXE') or processCommandLine has_any ('EncodedCommand','vssadmin','regsvr32','mshta','rundll32','scrobj','http://','https://') or parentProcessCommandLine has_any ('WINWORD','EXCEL','Office')\n| extend Chain=strcat(tostring(parentProcessCommandLine), ' -> ', tostring(processCommandLine)), Mitre=tostring(mitreClassification), Url=tostring(url)\n| summarize Alerts=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), Hosts=make_set(hostname, 10), Users=make_set(user, 10), Commands=make_set(processCommandLine, 10), Detections=make_set(detectionName, 10), Mitre=make_set(Mitre, 10), Urls=make_set(Url, 10) by application, attackSeverity, classification, subClassification, threatSubType\n| order by Alerts desc, LastSeen desc\n| take 25",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "LookbackHours": {
+            "type": "string",
+            "description": "Lookback window in hours. Default is 24."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Sentinel workspace customer ID (GUID)."
+          }
+        },
+        "required": [
+          "LookbackHours",
+          "workspaceId"
+        ]
+      },
+      "defaultArgumentValues": {
+        "LookbackHours": "24",
+        "workspaceId": "<workspace-customer-id>"
+      }
+    }
+  },
+  {
+    "name": "morphisec-host-investigation",
+    "title": "Morphisec Host Investigation",
+    "description": "Builds a Morphisec timeline for one host, including process chains, users, MITRE mapping, signatures, URLs, and review status.",
+    "collectionName": "Morphisec-Sentinel-MCP-Demo",
+    "properties": {
+      "mcpToolType": "Kqs",
+      "queryFormat": "let targetHost = '{{Hostname}}';\nMorphisecAlertsDemo_CL\n| where TimeGenerated > ago({{LookbackHours}}h)\n| where hostname =~ targetHost\n| extend Mitre=tostring(mitreClassification), ProcessPath=tostring(path), Url=tostring(url)\n| project TimeGenerated, id, hostname, user, action, attackSeverity, classification, subClassification, detectionName, threatType, threatSubType, application, processCommandLine, parentProcessCommandLine, processSignature, parentProcessSignature, Mitre, ProcessPath, Url, reviewStatus, metadataProtectorVersion\n| order by TimeGenerated desc\n| take 100",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "Hostname": {
+            "type": "string",
+            "description": "Morphisec host name to investigate, for example WS-PC01."
+          },
+          "LookbackHours": {
+            "type": "string",
+            "description": "Lookback window in hours. Default is 24."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Sentinel workspace customer ID (GUID)."
+          }
+        },
+        "required": [
+          "Hostname",
+          "LookbackHours",
+          "workspaceId"
+        ]
+      },
+      "defaultArgumentValues": {
+        "Hostname": "WS-PC01",
+        "LookbackHours": "24",
+        "workspaceId": "<workspace-customer-id>"
+      }
+    }
+  },
+  {
+    "name": "morphisec-user-risk-summary",
+    "title": "Morphisec User Risk Summary",
+    "description": "Ranks users by Morphisec alert severity, blocked/prevented activity, host spread, and unreviewed items.",
+    "collectionName": "Morphisec-Sentinel-MCP-Demo",
+    "properties": {
+      "mcpToolType": "Kqs",
+      "queryFormat": "MorphisecAlertsDemo_CL\n| where TimeGenerated > ago({{LookbackHours}}h)\n| summarize Alerts=count(), Critical=countif(attackSeverity =~ 'Critical'), High=countif(attackSeverity =~ 'High'), Blocked=countif(action in~ ('blocked','prevented')), Unreviewed=countif(reviewStatus in~ ('Unreviewed','New')), Hosts=make_set(hostname, 10), Detections=make_set(detectionName, 10), LastSeen=max(TimeGenerated) by user\n| extend RiskScore=Critical*40 + High*20 + Blocked*10 + Unreviewed*5 + array_length(Hosts)*5\n| order by RiskScore desc, LastSeen desc\n| take 25",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "LookbackHours": {
+            "type": "string",
+            "description": "Lookback window in hours. Default is 24."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Sentinel workspace customer ID (GUID)."
+          }
+        },
+        "required": [
+          "LookbackHours",
+          "workspaceId"
+        ]
+      },
+      "defaultArgumentValues": {
+        "LookbackHours": "24",
+        "workspaceId": "<workspace-customer-id>"
+      }
+    }
+  }
+]
